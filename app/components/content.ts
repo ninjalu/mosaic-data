@@ -74,6 +74,7 @@ export const NAV = [
       { label: "What we check", href: "/operator-diligence#what-we-check" },
       { label: "How it runs", href: "/operator-diligence#how-it-runs" },
       { label: "Fee", href: "/operator-diligence#fee" },
+      { label: "Acquisition scorecard", href: "/scorecard" },
     ],
   },
   { label: "Who we work with", href: "/who-we-work-with" },
