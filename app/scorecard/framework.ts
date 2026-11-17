@@ -961,6 +961,9 @@ export const BANDS = [
   { min: 0, name: "Caution", text: "Fix-or-walk issues; go deeper before you commit to a price." },
 ];
 
+import { BEYOND_FDD } from "./beyond";
+export { BEYOND_FDD };
+
 // Answers: question id -> score 0/1/2, or "dk" (don't know yet).
 export type Answer = 0 | 1 | 2 | "dk";
 
@@ -991,7 +994,10 @@ export function score(ind: IndustryId, answers: Record<string, Answer>) {
   });
   const asks = qs.filter((q) => answers[q.id] === "dk" || answers[q.id] === 0);
   const answered = qs.filter((q) => answers[q.id] !== undefined).length;
-  return { qs, angles, overall, flags, asks, answered };
+  // Where FDD stops: the questions it usually leaves out that are weak, unknown or not yet answered.
+  const beyond = qs.filter((q) => BEYOND_FDD[q.id]);
+  const gaps = beyond.filter((q) => answers[q.id] === undefined || answers[q.id] === "dk" || answers[q.id] === 0);
+  return { qs, angles, overall, flags, asks, answered, beyond, gaps };
 }
 
 export const bandOf = (v: number) => BANDS.find((b) => v >= b.min)!;

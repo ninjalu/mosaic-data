@@ -3,7 +3,7 @@
 // Note: no .rule-dot here - the site-wide scroll reveal hides it until observed, and these rows render after mount.
 
 import { useEffect, useMemo, useState } from "react";
-import { ANGLES, bandOf, INDUSTRIES, questionsFor, ROLES, score, STAGES, type Answer, type IndustryId } from "./framework";
+import { ANGLES, bandOf, BEYOND_FDD, INDUSTRIES, questionsFor, ROLES, score, STAGES, type Answer, type IndustryId } from "./framework";
 
 // Answers are kept in this browser. The results unlock once the scorer leaves their details,
 // which the API emails back to them (and to Lu as a lead).
@@ -100,6 +100,9 @@ export default function Scorecard() {
       "",
       "Red flags:",
       ...(r.flags.length ? r.flags.map((f) => `- ${f.flag}`) : ["- none"]),
+      "",
+      `Where FDD stops (${r.gaps.length} of ${r.beyond.length} weak, unknown or not yet checked):`,
+      ...(r.gaps.length ? r.gaps.map((q) => `- ${q.q}`) : ["- none"]),
       "",
       "Ask for:",
       ...(r.asks.length ? r.asks.map((q) => `- ${q.metric} Source: ${q.source}`) : ["- nothing outstanding"]),
@@ -198,6 +201,9 @@ export default function Scorecard() {
                             <h4 className="font-serif text-[22px] md:text-[25px] leading-snug tracking-[-0.01em]">
                               {q.q}
                               {pack && <span className="ml-3 align-middle text-[11px] tracking-[0.16em] uppercase font-dm text-coral">{industry.name}</span>}
+                              {BEYOND_FDD[q.id] && (
+                                <span className="ml-3 align-middle inline-block px-2.5 py-0.5 rounded-full bg-ink text-paper text-[10px] tracking-[0.16em] uppercase font-dm">Beyond FDD</span>
+                              )}
                             </h4>
                             <div className="mt-5 flex flex-wrap gap-2 print:hidden" role="radiogroup" aria-label={q.q}>
                               {q.options.map((o) => (
@@ -247,6 +253,12 @@ export default function Scorecard() {
                                 <dt className="text-[11px] tracking-[0.2em] uppercase text-slate mb-1">Why it matters</dt>
                                 <dd className="text-ink/80">{q.why}</dd>
                               </div>
+                              {BEYOND_FDD[q.id] && (
+                                <div className="md:col-span-2 border-l-2 border-coral pl-5">
+                                  <dt className="text-[11px] tracking-[0.2em] uppercase text-coral mb-1">Where FDD stops</dt>
+                                  <dd className="text-ink/80">{BEYOND_FDD[q.id]}</dd>
+                                </div>
+                              )}
                             </dl>
                           </div>
                         </div>
@@ -300,6 +312,10 @@ export default function Scorecard() {
                   {r.flags.length} red flag{r.flags.length === 1 ? "" : "s"} · {r.asks.length} item{r.asks.length === 1 ? "" : "s"} to ask for
                 </p>
               )}
+              <p className="mt-4 text-[14px] text-paper/75">
+                <span className="text-mustard">{r.beyond.length}</span> questions go where FDD stops
+                {unlocked && <>, {r.gaps.length} still open</>}
+              </p>
               <a href="#results" className="inline-flex items-center gap-2 mt-6 px-5 py-2.5 rounded-full bg-paper text-ink text-[14px] hover:bg-mustard transition-colors">
                 {unlocked ? "See the results" : "Get my results"} <span className="text-coral">&rarr;</span>
               </a>
@@ -320,8 +336,8 @@ export default function Scorecard() {
               <div className="lg:col-span-5">
                 <p className="font-serif text-[26px] leading-snug tracking-[-0.015em]">Where should we send your results?</p>
                 <p className="mt-4 text-slate text-[16px] leading-relaxed">
-                  You&apos;ll see them here straight away, and get a copy by email: your score by angle, the red flags and
-                  your data request list with where to find each item.
+                  You&apos;ll see them here straight away, and get a copy by email: your score by angle, where financial due diligence
+                  stops, the red flags and your data request list with where to find each item.
                 </p>
                 <p className="mt-4 text-slate text-[14px] leading-relaxed">
                   {r.answered} of {qs.length} questions answered. You can keep going and update the results later.
@@ -399,6 +415,33 @@ export default function Scorecard() {
                     </div>
                   ))}
                 </div>
+              </div>
+
+              {/* Where FDD stops: the gaps operator diligence closes. chamfer-sm, not chamfer: the scroll reveal hides .chamfer rendered after mount. */}
+              <div className="mt-14 bg-ink text-paper chamfer-sm p-7 md:p-10 grid lg:grid-cols-12 gap-8">
+                <div className="lg:col-span-5">
+                  <p className="text-[12px] tracking-[0.22em] uppercase text-mustard">Where FDD stops</p>
+                  <p className="mt-4 display text-[56px] leading-none">
+                    {r.gaps.length}
+                    <span className="text-[24px] text-paper/60"> of {r.beyond.length}</span>
+                  </p>
+                  <p className="mt-3 text-paper/80 text-[16px] leading-relaxed">
+                    questions that a standard financial due diligence usually leaves out are weak, unknown or not yet
+                    checked. These are answered from the transactions and the operating systems, not the accounts.
+                  </p>
+                  <a href="/operator-diligence" className="inline-flex items-center gap-2 mt-6 px-5 py-2.5 rounded-full bg-paper text-ink text-[14px] hover:bg-mustard transition-colors">
+                    How Brightmere checks them <span className="text-coral">&rarr;</span>
+                  </a>
+                </div>
+                <ul className="lg:col-span-7 border-t border-dotted border-paper/40">
+                  {(r.gaps.length ? r.gaps : r.beyond).slice(0, 8).map((q) => (
+                    <li key={q.id} className="border-b border-dotted border-paper/30 py-3 text-[15px] leading-snug">
+                      <a href={`#q-${q.id}`} className="hover:text-mustard">{q.q}</a>
+                      <span className="block mt-1 text-[13px] text-paper/60">{BEYOND_FDD[q.id]}</span>
+                    </li>
+                  ))}
+                  {r.gaps.length > 8 && <li className="py-3 text-[14px] text-paper/60">and {r.gaps.length - 8} more, all marked Beyond FDD above.</li>}
+                </ul>
               </div>
 
               <div className="mt-14 grid lg:grid-cols-2 gap-12">

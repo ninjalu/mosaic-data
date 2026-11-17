@@ -1,5 +1,5 @@
 import nodemailer from "nodemailer";
-import { bandOf, INDUSTRIES, questionsFor, ROLES, score, STAGES, type Answer, type IndustryId } from "../../scorecard/framework";
+import { bandOf, BEYOND_FDD, INDUSTRIES, questionsFor, ROLES, score, STAGES, type Answer, type IndustryId } from "../../scorecard/framework";
 
 // Scorecard results: email them to the person who scored, and the contact plus scores to Lu.
 // Mail goes out over SMTP (SCORECARD_SMTP_HOST / _PORT / _USER / _PASS / _FROM, lead copy to
@@ -40,6 +40,10 @@ function scorerEmail(c: Contact, x: ReturnType<typeof results>) {
     "Start with the weakest angles:",
     ...weakest.map((a) => `- ${a.name}: ${a.ask}`),
     "",
+    `Where financial due diligence stops: ${r.gaps.length} of ${r.beyond.length} questions it usually leaves out are weak, unknown or not yet checked.`,
+    ...r.gaps.map((q) => `- ${q.q} ${BEYOND_FDD[q.id]}`),
+    `These are answered from the transactions and operating systems, not the accounts. How we check them: ${SITE}/operator-diligence`,
+    "",
     "Red flags (each needs an answer before you agree a price):",
     ...(r.flags.length ? r.flags.map((f) => `- ${f.flag}`) : ["- none"]),
     "",
@@ -48,7 +52,7 @@ function scorerEmail(c: Contact, x: ReturnType<typeof results>) {
     "",
     `Your answers are still saved in your browser at ${SITE}/scorecard, so you can update them as the data room fills in.`,
     "",
-    "If you want the transactions checked behind any of this, just reply to this email.",
+    "If you want the gaps above checked from the transactions, just reply to this email.",
     "",
     "Lu Lu",
     "Brightmere",
@@ -79,6 +83,15 @@ function scorerEmail(c: Contact, x: ReturnType<typeof results>) {
     .join("")}</table>
 <h3 style="margin-top:28px;font-size:18px">Start with the weakest angles</h3>
 <ul style="padding-left:18px;font-size:14px">${weakest.map((a) => `<li style="padding:4px 0"><b>${esc(a.name)}:</b> ${esc(a.ask)}</li>`).join("")}</ul>
+<div style="background:#162d27;color:#fafaf7;padding:24px;margin:28px 0">
+<p style="margin:0;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#c5e0a5">Where financial due diligence stops</p>
+<p style="margin:12px 0 0;font-size:40px;line-height:1">${r.gaps.length} <span style="font-size:18px;color:#cfd6d1">of ${r.beyond.length}</span></p>
+<p style="margin:8px 0 0;font-size:14px;color:#cfd6d1">questions a standard FDD usually leaves out are weak, unknown or not yet checked. They are answered from the transactions and operating systems, not the accounts.</p>
+<ul style="list-style:none;padding:0;margin:16px 0 0;font-size:14px">${r.gaps
+    .map((q) => `<li style="padding:8px 0;border-top:1px dotted #55605a">${esc(q.q)}<br><span style="color:#cfd6d1;font-size:13px">${esc(BEYOND_FDD[q.id])}</span></li>`)
+    .join("")}</ul>
+<p style="margin:16px 0 0;font-size:14px"><a href="${SITE}/operator-diligence" style="color:#c5e0a5">How Brightmere checks them &rarr;</a></p>
+</div>
 <h3 style="margin-top:28px;font-size:18px">Red flags</h3>
 <p style="font-size:13px;color:#55605a">Each one needs an answer before you agree a price.</p>
 <ul style="list-style:none;padding:0;font-size:14px">${r.flags.length ? r.flags.map((f) => li(esc(f.flag))).join("") : li("None so far.")}</ul>
@@ -88,7 +101,7 @@ function scorerEmail(c: Contact, x: ReturnType<typeof results>) {
     r.asks.length ? r.asks.map((q) => li(`${esc(q.metric)}<br><span style="color:#55605a">${esc(q.source)}</span>`)).join("") : li("Nothing outstanding.")
   }</ul>
 <p style="font-size:14px;margin-top:28px">Your answers are still saved in your browser at <a href="${SITE}/scorecard" style="color:#3f7a4f">brightmerehq.com/scorecard</a>, so you can update them as the data room fills in.</p>
-<p style="font-size:14px">If you want the transactions checked behind any of this, just reply to this email.</p>
+<p style="font-size:14px">If you want the gaps above checked from the transactions, just reply to this email.</p>
 <p style="font-size:14px">Lu Lu<br>Brightmere</p>
 </div></body></html>`;
   return { subject: `Your acquisition scorecard: ${overall}/100 (${band.name})`, text, html };
@@ -110,8 +123,11 @@ function leadEmail(c: Contact, x: ReturnType<typeof results>) {
     ...r.flags.map((f) => `- ${f.flag}`),
     "",
     `Data request list: ${r.asks.length} items`,
+    "",
+    `Beyond FDD, still open (${r.gaps.length} of ${r.beyond.length}):`,
+    ...r.gaps.map((q) => `- ${q.q}`),
   ].join("\n");
-  return { subject: `Scorecard lead: ${c.name}${c.org ? `, ${c.org}` : ""} (${overall}, ${band.name})`, text };
+  return { subject: `Scorecard lead: ${c.name}${c.org ? `, ${c.org}` : ""} (${overall}, ${band.name}, ${r.gaps.length} beyond-FDD gaps)`, text };
 }
 
 export async function POST(req: Request) {

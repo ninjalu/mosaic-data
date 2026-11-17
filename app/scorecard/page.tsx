@@ -4,7 +4,7 @@ import Footer from "../components/Footer";
 import PageHero from "../components/PageHero";
 import ContactBlock from "../components/ContactBlock";
 import Scorecard from "./Scorecard";
-import { ANGLES, BANDS, CORE, PACKS } from "./framework";
+import { ANGLES, BANDS, BEYOND_FDD, CORE, PACKS } from "./framework";
 
 export const metadata: Metadata = {
   title: "Acquisition Scorecard | Brightmere",
@@ -22,6 +22,7 @@ const SECTIONS = [
 ];
 
 const packCount = Object.values(PACKS).reduce((s, p) => s + p.length, 0);
+const coreBeyond = CORE.filter((q) => BEYOND_FDD[q.id]).length;
 
 export default function ScorecardPage() {
   return (
@@ -56,6 +57,18 @@ export default function ScorecardPage() {
                 Financial due diligence checks that the numbers are right. This asks whether they will hold after you own
                 the business.
               </p>
+              <div className="border-l-2 border-coral pl-5">
+                <p className="text-ink">
+                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-ink text-paper text-[10px] tracking-[0.16em] uppercase align-middle mr-2">Beyond FDD</span>
+                  marks the questions a standard FDD usually leaves out: {coreBeyond} of the core questions, and more in each
+                  industry pack.
+                </p>
+                <p className="mt-3">
+                  Margin by customer and order, capacity, delivery, retention cohorts, and whether the data exists to run the
+                  business after you buy it. They are answered from the transactions and the operating systems, not the
+                  accounts, so they fall between the accountants and the lawyers. Each one says why.
+                </p>
+              </div>
             </div>
           </div>
           <div className="lg:col-span-6 lg:col-start-7">
