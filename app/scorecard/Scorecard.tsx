@@ -3,13 +3,16 @@
 // Note: no .rule-dot here - the site-wide scroll reveal hides it until observed, and these rows render after mount.
 
 import { useEffect, useMemo, useState } from "react";
-import { ANGLES, BANDS, INDUSTRIES, questionsFor, type AngleId, type IndustryId, type Question } from "./framework";
+import { ANGLES, bandOf, INDUSTRIES, questionsFor, ROLES, score, STAGES, type Answer, type IndustryId } from "./framework";
 
-// Answers: question id -> score 0/1/2, or "dk" (don't know yet). Kept only in this browser.
-type Answer = 0 | 1 | 2 | "dk";
+// Answers are kept in this browser. The results unlock once the scorer leaves their details,
+// which the API emails back to them (and to Lu as a lead).
 const KEY = "brightmere-scorecard-v1";
+type Contact = { name: string; email: string; org: string; role: string; stage: string; news: boolean };
+const NO_CONTACT: Contact = { name: "", email: "", org: "", role: "", stage: "", news: false };
+type Saved = { ind: IndustryId; answers: Record<string, Answer>; contact?: Contact; unlocked?: boolean };
 
-function load(): { ind: IndustryId; answers: Record<string, Answer> } | null {
+function load(): Saved | null {
   try {
     const raw = window.localStorage.getItem(KEY);
     return raw ? JSON.parse(raw) : null;
@@ -18,43 +21,14 @@ function load(): { ind: IndustryId; answers: Record<string, Answer> } | null {
   }
 }
 
-function save(ind: IndustryId, answers: Record<string, Answer>) {
+function save(s: Saved) {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify({ ind, answers }));
+    window.localStorage.setItem(KEY, JSON.stringify(s));
   } catch {
     /* private window: answers just aren't remembered */
   }
 }
 
-function score(qs: Question[], answers: Record<string, Answer>, ind: IndustryId) {
-  const weights = INDUSTRIES.find((i) => i.id === ind)!.weights;
-  const angles = ANGLES.map((a) => {
-    const aq = qs.filter((q) => q.angle === a.id);
-    const done = aq.filter((q) => answers[q.id] !== undefined);
-    const pts = done.reduce((s, q) => s + (answers[q.id] === "dk" ? 0 : (answers[q.id] as number)), 0);
-    return {
-      ...a,
-      total: aq.length,
-      answered: done.length,
-      unknown: done.filter((q) => answers[q.id] === "dk").length,
-      pct: done.length ? (pts / (2 * done.length)) * 100 : null,
-      weight: weights[a.id] ?? 1,
-    };
-  });
-  const scored = angles.filter((a) => a.pct !== null);
-  const wsum = scored.reduce((s, a) => s + a.weight, 0);
-  const overall = wsum ? scored.reduce((s, a) => s + a.weight * (a.pct as number), 0) / wsum : null;
-  const flags = qs.flatMap((q) => {
-    const a = answers[q.id];
-    const opt = typeof a === "number" ? q.options.find((o) => o.score === a) : undefined;
-    return opt?.flag ? [{ q, flag: opt.flag }] : [];
-  });
-  const asks = qs.filter((q) => answers[q.id] === "dk" || answers[q.id] === 0);
-  const answered = qs.filter((q) => answers[q.id] !== undefined).length;
-  return { angles, overall, flags, asks, answered };
-}
-
-const bandOf = (v: number) => BANDS.find((b) => v >= b.min)!;
 const barColour = (v: number) => (v >= 75 ? "bg-coral" : v >= 55 ? "bg-mustard-deep" : "bg-[#b5533c]");
 
 export default function Scorecard() {
@@ -62,24 +36,60 @@ export default function Scorecard() {
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [ready, setReady] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [contact, setContact] = useState<Contact>(NO_CONTACT);
+  const [unlocked, setUnlocked] = useState(false);
+  const [trap, setTrap] = useState("");
+  const [sending, setSending] = useState(false);
+  const [note, setNote] = useState("");
 
   useEffect(() => {
     const s = load();
     if (s) {
       setInd(s.ind);
       setAnswers(s.answers);
+      if (s.contact) setContact(s.contact);
+      if (s.unlocked) setUnlocked(true);
     }
     setReady(true);
   }, []);
   useEffect(() => {
-    if (ready) save(ind, answers);
-  }, [ind, answers, ready]);
+    if (ready) save({ ind, answers, contact, unlocked });
+  }, [ind, answers, contact, unlocked, ready]);
 
   const qs = useMemo(() => questionsFor(ind), [ind]);
-  const r = useMemo(() => score(qs, answers, ind), [qs, answers, ind]);
+  const r = useMemo(() => score(ind, answers), [answers, ind]);
   const industry = INDUSTRIES.find((i) => i.id === ind)!;
 
   const set = (id: string, v: Answer) => setAnswers((a) => ({ ...a, [id]: v }));
+  const edit = (k: keyof Contact, v: string | boolean) => setContact((c) => ({ ...c, [k]: v }));
+
+  const send = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    setSending(true);
+    setNote("");
+    try {
+      const res = await fetch("/api/scorecard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...contact, website: trap, industry: ind, answers }),
+      });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setNote(out.error || "Something went wrong. Please try again.");
+        return;
+      }
+      setUnlocked(true);
+      setNote(
+        out.emailed
+          ? `Sent to ${contact.email}. Check your spam folder if it isn't there in a few minutes.`
+          : "Your results are below. The email didn't go out this time, so use Copy or Print to keep a copy.",
+      );
+    } catch {
+      setNote("Couldn't reach the server. Check your connection and try again.");
+    } finally {
+      setSending(false);
+    }
+  };
 
   const summary = () => {
     const lines = [
@@ -173,7 +183,7 @@ export default function Scorecard() {
                       <p className="mt-1 text-slate">{a.ask}</p>
                     </div>
                     <p className="shrink-0 text-[14px] text-slate">
-                      {sa.pct === null ? `${aq.length} questions` : `${Math.round(sa.pct)}/100`}
+                      {unlocked && sa.pct !== null ? `${Math.round(sa.pct)}/100` : `${sa.answered} of ${aq.length} answered`}
                     </p>
                   </div>
                   {aq.map((q) => {
@@ -248,34 +258,50 @@ export default function Scorecard() {
             })}
           </div>
 
-          {/* live score */}
+          {/* progress until the results are unlocked, then the live score */}
           <aside className="lg:col-span-4 print:hidden">
             <div className="lg:sticky lg:top-36 bg-ink text-paper chamfer p-7 md:p-8">
-              <p className="text-[12px] tracking-[0.22em] uppercase text-mustard">Live score · {industry.name}</p>
-              <p className="mt-4 display text-[64px] leading-none">{r.overall === null ? "-" : Math.round(r.overall)}</p>
+              <p className="text-[12px] tracking-[0.22em] uppercase text-mustard">
+                {unlocked ? "Live score" : "Progress"} · {industry.name}
+              </p>
+              <p className="mt-4 display text-[64px] leading-none">
+                {unlocked ? (r.overall === null ? "-" : Math.round(r.overall)) : r.answered}
+                {!unlocked && <span className="text-[28px] text-paper/60">/{qs.length}</span>}
+              </p>
               <p className="mt-2 text-paper/75 text-[15px]">
-                {r.overall === null ? "Answer a question to start." : `${bandOf(r.overall).name}. ${r.answered} of ${qs.length} answered.`}
+                {r.answered === 0
+                  ? "Answer a question to start."
+                  : unlocked && r.overall !== null
+                    ? `${bandOf(r.overall).name}. ${r.answered} of ${qs.length} answered.`
+                    : "Questions answered. Your score is ready whenever you are."}
               </p>
               <ul className="mt-6 space-y-3">
-                {r.angles.map((a) => (
-                  <li key={a.id}>
-                    <a href={`#angle-${a.id}`} className="block group">
-                      <div className="flex justify-between text-[14px]">
-                        <span className="group-hover:text-mustard">{a.name}</span>
-                        <span className="tabular-nums text-paper/70">{a.pct === null ? `0/${a.total}` : Math.round(a.pct)}</span>
-                      </div>
-                      <div className="mt-1 h-1.5 bg-paper/15 rounded-full overflow-hidden">
-                        <div className={`h-full ${a.pct === null ? "" : barColour(a.pct)}`} style={{ width: `${a.pct ?? 0}%` }} />
-                      </div>
-                    </a>
-                  </li>
-                ))}
+                {r.angles.map((a) => {
+                  const w = unlocked ? (a.pct ?? 0) : (a.answered / a.total) * 100;
+                  return (
+                    <li key={a.id}>
+                      <a href={`#angle-${a.id}`} className="block group">
+                        <div className="flex justify-between text-[14px]">
+                          <span className="group-hover:text-mustard">{a.name}</span>
+                          <span className="tabular-nums text-paper/70">
+                            {unlocked && a.pct !== null ? Math.round(a.pct) : `${a.answered}/${a.total}`}
+                          </span>
+                        </div>
+                        <div className="mt-1 h-1.5 bg-paper/15 rounded-full overflow-hidden">
+                          <div className={`h-full ${unlocked ? (a.pct === null ? "" : barColour(a.pct)) : "bg-paper/60"}`} style={{ width: `${w}%` }} />
+                        </div>
+                      </a>
+                    </li>
+                  );
+                })}
               </ul>
-              <p className="mt-6 text-[14px] text-paper/75">
-                {r.flags.length} red flag{r.flags.length === 1 ? "" : "s"} · {r.asks.length} item{r.asks.length === 1 ? "" : "s"} to ask for
-              </p>
+              {unlocked && (
+                <p className="mt-6 text-[14px] text-paper/75">
+                  {r.flags.length} red flag{r.flags.length === 1 ? "" : "s"} · {r.asks.length} item{r.asks.length === 1 ? "" : "s"} to ask for
+                </p>
+              )}
               <a href="#results" className="inline-flex items-center gap-2 mt-6 px-5 py-2.5 rounded-full bg-paper text-ink text-[14px] hover:bg-mustard transition-colors">
-                See the results <span className="text-coral">&rarr;</span>
+                {unlocked ? "See the results" : "Get my results"} <span className="text-coral">&rarr;</span>
               </a>
             </div>
           </aside>
@@ -289,8 +315,66 @@ export default function Scorecard() {
           <h2 className="mt-3 font-serif text-[34px] md:text-[48px] leading-[1.08] tracking-[-0.025em]">Results</h2>
           {r.overall === null ? (
             <p className="mt-6 text-slate text-[17px]">Answer some questions above and the results appear here.</p>
+          ) : !unlocked ? (
+            <form onSubmit={send} className="mt-8 grid lg:grid-cols-12 gap-10">
+              <div className="lg:col-span-5">
+                <p className="font-serif text-[26px] leading-snug tracking-[-0.015em]">Where should we send your results?</p>
+                <p className="mt-4 text-slate text-[16px] leading-relaxed">
+                  You&apos;ll see them here straight away, and get a copy by email: your score by angle, the red flags and
+                  your data request list with where to find each item.
+                </p>
+                <p className="mt-4 text-slate text-[14px] leading-relaxed">
+                  {r.answered} of {qs.length} questions answered. You can keep going and update the results later.
+                </p>
+              </div>
+              <div className="lg:col-span-7 grid sm:grid-cols-2 gap-x-6 gap-y-5 text-[15px]">
+                <label className="block">
+                  <span className="text-[11px] tracking-[0.2em] uppercase text-slate">Name</span>
+                  <input required value={contact.name} onChange={(e) => edit("name", e.target.value)} autoComplete="name" className="mt-1 w-full bg-paper border border-ink/25 px-4 py-3 focus:border-ink outline-none" />
+                </label>
+                <label className="block">
+                  <span className="text-[11px] tracking-[0.2em] uppercase text-slate">Email</span>
+                  <input required type="email" value={contact.email} onChange={(e) => edit("email", e.target.value)} autoComplete="email" className="mt-1 w-full bg-paper border border-ink/25 px-4 py-3 focus:border-ink outline-none" />
+                </label>
+                <label className="block sm:col-span-2">
+                  <span className="text-[11px] tracking-[0.2em] uppercase text-slate">Company or fund (optional)</span>
+                  <input value={contact.org} onChange={(e) => edit("org", e.target.value)} autoComplete="organization" className="mt-1 w-full bg-paper border border-ink/25 px-4 py-3 focus:border-ink outline-none" />
+                </label>
+                <label className="block">
+                  <span className="text-[11px] tracking-[0.2em] uppercase text-slate">You are</span>
+                  <select required value={contact.role} onChange={(e) => edit("role", e.target.value)} className="mt-1 w-full bg-paper border border-ink/25 px-4 py-3 focus:border-ink outline-none">
+                    <option value="">Choose one</option>
+                    {ROLES.map((o) => <option key={o}>{o}</option>)}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="text-[11px] tracking-[0.2em] uppercase text-slate">Where you are</span>
+                  <select required value={contact.stage} onChange={(e) => edit("stage", e.target.value)} className="mt-1 w-full bg-paper border border-ink/25 px-4 py-3 focus:border-ink outline-none">
+                    <option value="">Choose one</option>
+                    {STAGES.map((o) => <option key={o}>{o}</option>)}
+                  </select>
+                </label>
+                {/* honeypot: hidden from people, filled by bots */}
+                <input tabIndex={-1} autoComplete="off" aria-hidden="true" value={trap} onChange={(e) => setTrap(e.target.value)} className="hidden" name="website" />
+                <label className="sm:col-span-2 flex items-start gap-3 text-[14px] text-ink/80">
+                  <input type="checkbox" checked={contact.news} onChange={(e) => edit("news", e.target.checked)} className="mt-1" />
+                  <span>Send me Brightmere&apos;s occasional notes on buying and running businesses. Unsubscribe any time.</span>
+                </label>
+                <div className="sm:col-span-2">
+                  <button type="submit" disabled={sending} className="px-6 py-3 rounded-full bg-ink text-paper hover:bg-ink-soft transition-colors disabled:opacity-60">
+                    {sending ? "Sending..." : "Show and email my results"}
+                  </button>
+                  {note && <p className="mt-4 text-[14px] text-[#b5533c]">{note}</p>}
+                  <p className="mt-4 text-[13px] text-slate leading-relaxed">
+                    We use your details to send your results and, if you&apos;re looking at a business, to follow up once. We
+                    never share them. Your answers also stay in this browser.
+                  </p>
+                </div>
+              </div>
+            </form>
           ) : (
             <>
+              {note && <p className="mt-6 text-[15px] text-coral">{note}</p>}
               <div className="mt-8 grid md:grid-cols-12 gap-10">
                 <div className="md:col-span-4">
                   <p className="display text-[88px] leading-none">{Math.round(r.overall)}</p>
@@ -352,8 +436,12 @@ export default function Scorecard() {
               </div>
             </>
           )}
+          {unlocked && (
           <div className="mt-12 flex flex-wrap gap-3 print:hidden">
-            <button type="button" onClick={copy} className="px-6 py-3 rounded-full bg-ink text-paper hover:bg-ink-soft transition-colors">
+            <button type="button" onClick={() => send()} disabled={sending} className="px-6 py-3 rounded-full bg-ink text-paper hover:bg-ink-soft transition-colors disabled:opacity-60">
+              {sending ? "Sending..." : "Email me the updated results"}
+            </button>
+            <button type="button" onClick={copy} className="px-6 py-3 rounded-full border border-ink hover:bg-paper transition-colors">
               {copied ? "Copied" : "Copy the summary"}
             </button>
             <button type="button" onClick={() => window.print()} className="px-6 py-3 rounded-full border border-ink hover:bg-paper transition-colors">
@@ -363,7 +451,7 @@ export default function Scorecard() {
               Clear answers
             </button>
           </div>
-          <p className="mt-6 text-[13px] text-slate">Your answers stay in this browser. Nothing is sent to Brightmere.</p>
+          )}
         </div>
       </section>
     </div>

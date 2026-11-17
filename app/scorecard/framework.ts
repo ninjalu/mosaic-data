@@ -956,7 +956,46 @@ export function questionsFor(ind: IndustryId): Question[] {
 }
 
 export const BANDS = [
-  { min: 75, name: "Strong", text: "Strong on the evidence so far. Use diligence to confirm it, not to find it." },
-  { min: 55, name: "Workable", text: "Workable. The weak angles are where to price the risk or plan the fixes." },
-  { min: 0, name: "Caution", text: "Caution. Fix-or-walk issues; go deeper before you commit to a price." },
+  { min: 75, name: "Strong", text: "The business holds up on the evidence so far. Use diligence to confirm it, not to find it." },
+  { min: 55, name: "Workable", text: "The weak angles are where to price the risk or plan the fixes." },
+  { min: 0, name: "Caution", text: "Fix-or-walk issues; go deeper before you commit to a price." },
 ];
+
+// Answers: question id -> score 0/1/2, or "dk" (don't know yet).
+export type Answer = 0 | 1 | 2 | "dk";
+
+// Shared by the page and the results email, so both report the same numbers.
+export function score(ind: IndustryId, answers: Record<string, Answer>) {
+  const qs = questionsFor(ind);
+  const weights = INDUSTRIES.find((i) => i.id === ind)!.weights;
+  const angles = ANGLES.map((a) => {
+    const aq = qs.filter((q) => q.angle === a.id);
+    const done = aq.filter((q) => answers[q.id] !== undefined);
+    const pts = done.reduce((s, q) => s + (answers[q.id] === "dk" ? 0 : (answers[q.id] as number)), 0);
+    return {
+      ...a,
+      total: aq.length,
+      answered: done.length,
+      unknown: done.filter((q) => answers[q.id] === "dk").length,
+      pct: done.length ? (pts / (2 * done.length)) * 100 : null,
+      weight: weights[a.id] ?? 1,
+    };
+  });
+  const scored = angles.filter((a) => a.pct !== null);
+  const wsum = scored.reduce((s, a) => s + a.weight, 0);
+  const overall = wsum ? scored.reduce((s, a) => s + a.weight * (a.pct as number), 0) / wsum : null;
+  const flags = qs.flatMap((q) => {
+    const a = answers[q.id];
+    const opt = typeof a === "number" ? q.options.find((o) => o.score === a) : undefined;
+    return opt?.flag ? [{ q, flag: opt.flag }] : [];
+  });
+  const asks = qs.filter((q) => answers[q.id] === "dk" || answers[q.id] === 0);
+  const answered = qs.filter((q) => answers[q.id] !== undefined).length;
+  return { qs, angles, overall, flags, asks, answered };
+}
+
+export const bandOf = (v: number) => BANDS.find((b) => v >= b.min)!;
+
+// Asked before the results are shown and emailed.
+export const ROLES = ["Searcher or ETA buyer", "Independent sponsor", "Private equity or investor", "Business owner", "Adviser or lender", "Other"];
+export const STAGES = ["Just browsing", "Looking at a business now", "Under offer or LOI signed", "In diligence", "Already own it"];

@@ -12,8 +12,8 @@ export const metadata: Metadata = {
     "A free, open scorecard for people buying a business: eight angles, industry packs, and for every question the metric, how to calculate it, where to get the data and why it matters.",
 };
 
-// Free and open for the ETA / search world (Lu, 16 Nov 2026): no email gate, the full method
-// on the page, answers kept in the visitor's browser only.
+// Free for the ETA / search world. The full method is open on the page; the results unlock with
+// name and email and are emailed to the scorer, with a lead copy to Lu (Lu, 17 Nov 2026).
 const SECTIONS = [
   { id: "how-it-works", label: "How it works" },
   { id: "industry", label: "Industry" },
@@ -31,7 +31,7 @@ export default function ScorecardPage() {
         <PageHero
           eyebrow="Free tool"
           title="Acquisition scorecard"
-          standfirst="Score a business you might buy from eight angles. Every question shows the metric, how to calculate it, where to find the data and why it matters. Free, open, and nothing to sign up for."
+          standfirst="Score a business you might buy from eight angles. Every question shows the metric, how to calculate it, where to find the data and why it matters. Free, with the whole method in the open. Leave your email and we'll send you the results."
           sections={SECTIONS}
           cta={{ label: "Start scoring", href: "#industry" }}
         />
@@ -73,6 +73,7 @@ export default function ScorecardPage() {
                 angles, with the weights for the industry shown openly.
               </li>
               <li className="rule-dot py-4">
+                Your results show the overall score and band:{" "}
                 {BANDS.map((b, i) => (
                   <span key={b.name}>
                     {i > 0 && "; "}
