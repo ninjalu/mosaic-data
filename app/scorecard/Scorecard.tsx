@@ -334,9 +334,9 @@ export default function Scorecard() {
           ) : !unlocked ? (
             <form onSubmit={send} className="mt-8 grid lg:grid-cols-12 gap-10">
               <div className="lg:col-span-5">
-                <p className="font-serif text-[26px] leading-snug tracking-[-0.015em]">Want a copy by email?</p>
+                <p className="font-serif text-[26px] leading-snug tracking-[-0.015em]">Where should we send your results?</p>
                 <p className="mt-4 text-slate text-[16px] leading-relaxed">
-                  Optional. Your results show here either way. Leave your details and we&apos;ll also email you your score by angle, where financial due diligence
+                  You&apos;ll see them here straight away, and get a copy by email: your score by angle, where financial due diligence
                   stops, the red flags and your data request list with where to find each item.
                 </p>
                 <p className="mt-4 text-slate text-[14px] leading-relaxed">
@@ -379,9 +379,6 @@ export default function Scorecard() {
                 <div className="sm:col-span-2">
                   <button type="submit" disabled={sending} className="px-6 py-3 rounded-full bg-ink text-paper hover:bg-ink-soft transition-colors disabled:opacity-60">
                     {sending ? "Sending..." : "Show and email my results"}
-                  </button>
-                  <button type="button" onClick={() => { setNote(""); setUnlocked(true); }} className="ml-4 text-[14px] text-slate underline underline-offset-4 hover:text-ink">
-                    Just show me the results
                   </button>
                   {note && <p className="mt-4 text-[14px] text-[#b5533c]">{note}</p>}
                   <p className="mt-4 text-[13px] text-slate leading-relaxed">
@@ -484,8 +481,8 @@ export default function Scorecard() {
           )}
           {unlocked && (
           <div className="mt-12 flex flex-wrap gap-3 print:hidden">
-            <button type="button" onClick={() => (contact.email ? send() : setUnlocked(false))} disabled={sending} className="px-6 py-3 rounded-full bg-ink text-paper hover:bg-ink-soft transition-colors disabled:opacity-60">
-              {sending ? "Sending..." : contact.email ? "Email me the updated results" : "Email me these results"}
+            <button type="button" onClick={() => send()} disabled={sending} className="px-6 py-3 rounded-full bg-ink text-paper hover:bg-ink-soft transition-colors disabled:opacity-60">
+              {sending ? "Sending..." : "Email me the updated results"}
             </button>
             <button type="button" onClick={copy} className="px-6 py-3 rounded-full border border-ink hover:bg-paper transition-colors">
               {copied ? "Copied" : "Copy the summary"}
