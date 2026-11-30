@@ -3,7 +3,7 @@
 // Note: no .rule-dot here - the site-wide scroll reveal hides it until observed, and these rows render after mount.
 
 import { useEffect, useMemo, useState } from "react";
-import { ANGLES, bandOf, BEYOND_FDD, INDUSTRIES, questionsFor, ROLES, score, STAGES, type Answer, type IndustryId } from "./framework";
+import { ANGLES, BEYOND_FDD, INDUSTRIES, questionsFor, ROLES, score, STAGES, type Answer, type IndustryId } from "./framework";
 
 // Answers are kept in this browser. The results unlock once the scorer leaves their details,
 // which the API emails back to them (and to Lu as a lead).
@@ -29,13 +29,10 @@ function save(s: Saved) {
   }
 }
 
-const barColour = (v: number) => (v >= 75 ? "bg-coral" : v >= 55 ? "bg-mustard-deep" : "bg-[#b5533c]");
-
 export default function Scorecard() {
   const [ind, setInd] = useState<IndustryId>("general");
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [ready, setReady] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [contact, setContact] = useState<Contact>(NO_CONTACT);
   const [unlocked, setUnlocked] = useState(false);
   const [trap, setTrap] = useState("");
@@ -78,47 +75,16 @@ export default function Scorecard() {
         setNote(out.error || "Something went wrong. Please try again.");
         return;
       }
+      if (!out.emailed) {
+        setNote("We couldn't send the email just now. Please check the address and try again in a minute.");
+        return;
+      }
       setUnlocked(true);
-      setNote(
-        out.emailed
-          ? `Sent to ${contact.email}. Check your spam folder if it isn't there in a few minutes.`
-          : "Your results are below. The email didn't go out this time, so use Copy or Print to keep a copy.",
-      );
+      setNote(`Sent to ${contact.email}. Check your spam folder if it isn't there in a few minutes.`);
     } catch {
       setNote("Couldn't reach the server. Check your connection and try again.");
     } finally {
       setSending(false);
-    }
-  };
-
-  const summary = () => {
-    const lines = [
-      `Brightmere acquisition scorecard: ${industry.name}`,
-      r.overall !== null ? `Overall ${Math.round(r.overall)}/100 (${bandOf(r.overall).name}), ${r.answered} of ${qs.length} questions answered` : "No answers yet",
-      "",
-      ...r.angles.map((a) => `${a.name}: ${a.pct === null ? "not scored" : `${Math.round(a.pct)}/100`}${a.unknown ? ` (${a.unknown} unknown)` : ""}`),
-      "",
-      "Red flags:",
-      ...(r.flags.length ? r.flags.map((f) => `- ${f.flag}`) : ["- none"]),
-      "",
-      `Where FDD stops (${r.gaps.length} of ${r.beyond.length} weak, unknown or not yet checked):`,
-      ...(r.gaps.length ? r.gaps.map((q) => `- ${q.q}`) : ["- none"]),
-      "",
-      "Ask for:",
-      ...(r.asks.length ? r.asks.map((q) => `- ${q.metric} Source: ${q.source}`) : ["- nothing outstanding"]),
-      "",
-      "brightmerehq.com/scorecard",
-    ];
-    return lines.join("\n");
-  };
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(summary());
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      /* clipboard blocked: the printable view still works */
     }
   };
 
@@ -186,7 +152,7 @@ export default function Scorecard() {
                       <p className="mt-1 text-slate">{a.ask}</p>
                     </div>
                     <p className="shrink-0 text-[14px] text-slate">
-                      {unlocked && sa.pct !== null ? `${Math.round(sa.pct)}/100` : `${sa.answered} of ${aq.length} answered`}
+                      {`${sa.answered} of ${aq.length} answered`}
                     </p>
                   </div>
                   {aq.map((q) => {
@@ -270,54 +236,46 @@ export default function Scorecard() {
             })}
           </div>
 
-          {/* progress until the results are unlocked, then the live score */}
+          {/* progress only: scores are never shown on the page, they go by email */}
           <aside className="lg:col-span-4 print:hidden">
             <div className="lg:sticky lg:top-36 bg-ink text-paper chamfer p-7 md:p-8">
               <p className="text-[12px] tracking-[0.22em] uppercase text-mustard">
-                {unlocked ? "Live score" : "Progress"} · {industry.name}
+                Progress · {industry.name}
               </p>
               <p className="mt-4 display text-[64px] leading-none">
-                {unlocked ? (r.overall === null ? "-" : Math.round(r.overall)) : r.answered}
-                {!unlocked && <span className="text-[28px] text-paper/60">/{qs.length}</span>}
+                {r.answered}
+                <span className="text-[28px] text-paper/60">/{qs.length}</span>
               </p>
               <p className="mt-2 text-paper/75 text-[15px]">
                 {r.answered === 0
                   ? "Answer a question to start."
-                  : unlocked && r.overall !== null
-                    ? `${bandOf(r.overall).name}. ${r.answered} of ${qs.length} answered.`
-                    : "Questions answered. Your score is ready whenever you are."}
+                  : "Questions answered. Your score is ready whenever you are."}
               </p>
               <ul className="mt-6 space-y-3">
                 {r.angles.map((a) => {
-                  const w = unlocked ? (a.pct ?? 0) : (a.answered / a.total) * 100;
+                  const w = (a.answered / a.total) * 100;
                   return (
                     <li key={a.id}>
                       <a href={`#angle-${a.id}`} className="block group">
                         <div className="flex justify-between text-[14px]">
                           <span className="group-hover:text-mustard">{a.name}</span>
                           <span className="tabular-nums text-paper/70">
-                            {unlocked && a.pct !== null ? Math.round(a.pct) : `${a.answered}/${a.total}`}
+                            {`${a.answered}/${a.total}`}
                           </span>
                         </div>
                         <div className="mt-1 h-1.5 bg-paper/15 rounded-full overflow-hidden">
-                          <div className={`h-full ${unlocked ? (a.pct === null ? "" : barColour(a.pct)) : "bg-paper/60"}`} style={{ width: `${w}%` }} />
+                          <div className="h-full bg-paper/60" style={{ width: `${w}%` }} />
                         </div>
                       </a>
                     </li>
                   );
                 })}
               </ul>
-              {unlocked && (
-                <p className="mt-6 text-[14px] text-paper/75">
-                  {r.flags.length} red flag{r.flags.length === 1 ? "" : "s"} · {r.asks.length} item{r.asks.length === 1 ? "" : "s"} to ask for
-                </p>
-              )}
               <p className="mt-4 text-[14px] text-paper/75">
                 <span className="text-mustard">{r.beyond.length}</span> questions go where FDD stops
-                {unlocked && <>, {r.gaps.length} still open</>}
               </p>
               <a href="#results" className="inline-flex items-center gap-2 mt-6 px-5 py-2.5 rounded-full bg-paper text-ink text-[14px] hover:bg-mustard transition-colors">
-                {unlocked ? "See the results" : "Get my results"} <span className="text-coral">&rarr;</span>
+                {unlocked ? "Results sent" : "Get my results"} <span className="text-coral">&rarr;</span>
               </a>
             </div>
           </aside>
@@ -336,7 +294,7 @@ export default function Scorecard() {
               <div className="lg:col-span-5">
                 <p className="font-serif text-[26px] leading-snug tracking-[-0.015em]">Where should we send your results?</p>
                 <p className="mt-4 text-slate text-[16px] leading-relaxed">
-                  You&apos;ll see them here straight away, and get a copy by email: your score by angle, where financial due diligence
+                  We&apos;ll email them to you: your score by angle, where financial due diligence
                   stops, the red flags and your data request list with where to find each item.
                 </p>
                 <p className="mt-4 text-slate text-[14px] leading-relaxed">
@@ -378,7 +336,7 @@ export default function Scorecard() {
                 </label>
                 <div className="sm:col-span-2">
                   <button type="submit" disabled={sending} className="px-6 py-3 rounded-full bg-ink text-paper hover:bg-ink-soft transition-colors disabled:opacity-60">
-                    {sending ? "Sending..." : "Show and email my results"}
+                    {sending ? "Sending..." : "Email me my results"}
                   </button>
                   {note && <p className="mt-4 text-[14px] text-[#b5533c]">{note}</p>}
                   <p className="mt-4 text-[13px] text-slate leading-relaxed">
@@ -389,106 +347,19 @@ export default function Scorecard() {
               </div>
             </form>
           ) : (
-            <>
-              {note && <p className="mt-6 text-[15px] text-coral">{note}</p>}
-              <div className="mt-8 grid md:grid-cols-12 gap-10">
-                <div className="md:col-span-4">
-                  <p className="display text-[88px] leading-none">{Math.round(r.overall)}</p>
-                  <p className="mt-3 font-serif text-[24px]">{bandOf(r.overall).name}</p>
-                  <p className="mt-2 text-ink/75">{bandOf(r.overall).text}</p>
-                  <p className="mt-4 text-[14px] text-slate">
-                    {industry.name} · {r.answered} of {qs.length} questions answered · {r.angles.reduce((s, a) => s + a.unknown, 0)} unknown
-                  </p>
-                </div>
-                <div className="md:col-span-8 space-y-4">
-                  {r.angles.map((a) => (
-                    <div key={a.id}>
-                      <div className="flex justify-between text-[15px]">
-                        <span>
-                          {a.name} <span className="text-slate text-[13px]">×{a.weight}</span>
-                        </span>
-                        <span className="tabular-nums">{a.pct === null ? "not scored" : `${Math.round(a.pct)}/100`}</span>
-                      </div>
-                      <div className="mt-1.5 h-2.5 bg-ink/10 rounded-full overflow-hidden">
-                        <div className={`h-full ${a.pct === null ? "" : barColour(a.pct)}`} style={{ width: `${a.pct ?? 0}%` }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Where FDD stops: the gaps operator diligence closes. chamfer-sm, not chamfer: the scroll reveal hides .chamfer rendered after mount. */}
-              <div className="mt-14 bg-ink text-paper chamfer-sm p-7 md:p-10 grid lg:grid-cols-12 gap-8">
-                <div className="lg:col-span-5">
-                  <p className="text-[12px] tracking-[0.22em] uppercase text-mustard">Where FDD stops</p>
-                  <p className="mt-4 display text-[56px] leading-none">
-                    {r.gaps.length}
-                    <span className="text-[24px] text-paper/60"> of {r.beyond.length}</span>
-                  </p>
-                  <p className="mt-3 text-paper/80 text-[16px] leading-relaxed">
-                    questions that a standard financial due diligence usually leaves out are weak, unknown or not yet
-                    checked. These are answered from the transactions and the operating systems, not the accounts.
-                  </p>
-                  <a href="/operator-diligence" className="inline-flex items-center gap-2 mt-6 px-5 py-2.5 rounded-full bg-paper text-ink text-[14px] hover:bg-mustard transition-colors">
-                    How Brightmere checks them <span className="text-coral">&rarr;</span>
-                  </a>
-                </div>
-                <ul className="lg:col-span-7 border-t border-dotted border-paper/40">
-                  {(r.gaps.length ? r.gaps : r.beyond).slice(0, 8).map((q) => (
-                    <li key={q.id} className="border-b border-dotted border-paper/30 py-3 text-[15px] leading-snug">
-                      <a href={`#q-${q.id}`} className="hover:text-mustard">{q.q}</a>
-                      <span className="block mt-1 text-[13px] text-paper/60">{BEYOND_FDD[q.id]}</span>
-                    </li>
-                  ))}
-                  {r.gaps.length > 8 && <li className="py-3 text-[14px] text-paper/60">and {r.gaps.length - 8} more, all marked Beyond FDD above.</li>}
-                </ul>
-              </div>
-
-              <div className="mt-14 grid lg:grid-cols-2 gap-12">
-                <div>
-                  <h3 className="font-serif text-[28px] tracking-[-0.015em]">Red flags</h3>
-                  <p className="mt-2 text-slate text-[15px]">These stand on their own, whatever the overall score. Each one needs an answer before you agree a price.</p>
-                  {r.flags.length ? (
-                    <ul className="mt-5 border-t border-dotted border-ink/50">
-                      {r.flags.map((f) => (
-                        <li key={f.q.id} className="border-b border-dotted border-ink/45 py-4 text-[16px]">
-                          <a href={`#q-${f.q.id}`} className="hover:text-coral">{f.flag}</a>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="mt-5 text-[16px]">None so far.</p>
-                  )}
-                </div>
-                <div>
-                  <h3 className="font-serif text-[28px] tracking-[-0.015em]">Your data request list</h3>
-                  <p className="mt-2 text-slate text-[15px]">Every &ldquo;don&apos;t know&rdquo; and every zero, with the records that settle it.</p>
-                  {r.asks.length ? (
-                    <ul className="mt-5 border-t border-dotted border-ink/50">
-                      {r.asks.map((q) => (
-                        <li key={q.id} className="border-b border-dotted border-ink/45 py-4 text-[15px] leading-relaxed">
-                          <a href={`#q-${q.id}`} className="font-medium hover:text-coral">{q.metric}</a>
-                          <span className="block text-slate">{q.source}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="mt-5 text-[16px]">Nothing outstanding.</p>
-                  )}
-                </div>
-              </div>
-            </>
+            <div className="mt-8 max-w-2xl">
+              <p className="font-serif text-[26px] leading-snug tracking-[-0.015em]">Your results are on their way.</p>
+              {note && <p className="mt-4 text-[16px] text-ink/80">{note}</p>}
+              <p className="mt-4 text-slate text-[16px] leading-relaxed">
+                The email has your score by angle, where financial due diligence stops, the red flags and your data request
+                list with where to find each item. Change any answers above and send yourself an updated copy.
+              </p>
+            </div>
           )}
           {unlocked && (
           <div className="mt-12 flex flex-wrap gap-3 print:hidden">
             <button type="button" onClick={() => send()} disabled={sending} className="px-6 py-3 rounded-full bg-ink text-paper hover:bg-ink-soft transition-colors disabled:opacity-60">
               {sending ? "Sending..." : "Email me the updated results"}
-            </button>
-            <button type="button" onClick={copy} className="px-6 py-3 rounded-full border border-ink hover:bg-paper transition-colors">
-              {copied ? "Copied" : "Copy the summary"}
-            </button>
-            <button type="button" onClick={() => window.print()} className="px-6 py-3 rounded-full border border-ink hover:bg-paper transition-colors">
-              Print or save as PDF
             </button>
             <button type="button" onClick={() => setAnswers({})} className="px-6 py-3 rounded-full text-slate hover:text-ink transition-colors">
               Clear answers
