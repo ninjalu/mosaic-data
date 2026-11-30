@@ -32,7 +32,7 @@ export default function ScorecardPage() {
         <PageHero
           eyebrow="Free tool"
           title="Acquisition scorecard"
-          standfirst="Score a business you might buy from eight angles. Every question shows the metric, how to calculate it, where to find the data and why it matters. Free, with the whole method in the open. Leave your email and we'll send you the results."
+          standfirst="Score a business you might buy from eight angles. Every question shows the metric, how to calculate it, where to find the data and why it matters. Free, with the whole method in the open. No sign-up needed; leave your email if you want a copy."
           sections={SECTIONS}
           cta={{ label: "Start scoring", href: "#industry" }}
         />
