@@ -5,7 +5,7 @@
 ## Project info (auto-detected)
 
 **Stack:** Node.js, TypeScript, Next.js, React
-**Files:** ~65
+**Files:** ~70
 
 **Entry points:**
 - `npm run start`
@@ -17,6 +17,8 @@
 app/
   about/
     page.tsx
+  api/
+    scorecard/
   blog/
     your-financial-model-has-60-tabs/
   components/
@@ -43,21 +45,19 @@ app/
     page.tsx
   operator-diligence/
     page.tsx
+  scorecard/
+    beyond.ts
+    framework.ts
+    page.tsx
+    Scorecard.tsx
   story/
     page.tsx
   who-we-work-with/
     page.tsx
-  globals.css
-  layout.tsx
-  page.tsx
-  robots.ts
-  sitemap.ts
-public/
-  apple-icon-sun-2026.png
 ... (truncated)
 ```
 
-**Git:** branch: `main` | last commit: 2026-11-28 | 1 uncommitted | remote: https://github.com/ninjalu/mosaic-data.git
+**Git:** branch: `main` | last commit: 2026-12-01 | 1 uncommitted | remote: https://github.com/ninjalu/mosaic-data.git
 
 ## AI-agent bridge (Codex / open-source)
 
