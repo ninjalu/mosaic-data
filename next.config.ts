@@ -1,6 +1,15 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Booking page API -> Lu's private booking engine (same engine as getmymargin.com/book).
+  async rewrites() {
+    return [
+      {
+        source: "/api/booking/:path*",
+        destination: `${process.env.BOOKING_ENGINE_ORIGIN || "https://lu-booking-engine.vercel.app"}/api/:path*?brand=brightmere`,
+      },
+    ];
+  },
   async redirects() {
     return [
       // Old brand domain -> new domain (permanent)

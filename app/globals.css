@@ -292,3 +292,21 @@ details[open] .faq-plus {
   .hero-photo { animation: none; }
 }
 
+
+/* Booking widget (/book) - brand variables for the shared widget */
+#booking.brightmere-booking {
+  --bk-ink: var(--color-ink);
+  --bk-muted: var(--color-slate);
+  --bk-surface: #ffffff;
+  --bk-field: var(--color-field);
+  --bk-line: #cfd6c8;
+  --bk-accent: var(--color-ink);
+  --bk-accent-ink: var(--color-paper);
+  --bk-radius: 2px;
+  --bk-font: var(--font-dm-sans), system-ui, sans-serif;
+  --bk-display: var(--font-newsreader), Georgia, serif;
+}
+#booking.brightmere-booking .bk-label,
+#booking.brightmere-booking .bk-type-title,
+#booking.brightmere-booking .bk-done-title { font-weight: 500; letter-spacing: -0.01em; }
+#booking.brightmere-booking .bk-label { font-size: 26px; }

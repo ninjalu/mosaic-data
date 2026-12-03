@@ -45,8 +45,6 @@ export default function Footer() {
             </p>
             <a
               href={BOOKING_URL}
-              target="_blank"
-              rel="noopener noreferrer"
               className="inline-flex items-center gap-2 mt-6 px-6 py-3 rounded-full bg-paper text-ink hover:bg-mustard transition-colors"
             >
               Book a call <span className="text-coral">&rarr;</span>

@@ -34,8 +34,6 @@ export default function BlogPost() {
             </a>
             <a
             href={BOOKING_URL}
-            target="_blank"
-            rel="noopener noreferrer"
               className="px-5 py-2 bg-coral text-white rounded-lg font-semibold hover:bg-coral-light transition-colors"
             >
               Book a call
@@ -282,8 +280,6 @@ export default function BlogPost() {
             </p>
             <a
             href={BOOKING_URL}
-            target="_blank"
-            rel="noopener noreferrer"
               className="inline-block px-8 py-4 bg-coral text-white rounded-lg font-semibold hover:bg-coral-light transition-colors"
             >
               Book a call &rarr;

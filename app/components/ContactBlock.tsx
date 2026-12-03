@@ -18,8 +18,8 @@ export default function ContactBlock({ id = "contact", title = "Talk to us" }: {
               <a href="mailto:lu@brightmerehq.com" className="flex items-center justify-between py-4 rule-dot hover:text-coral">
                 lu@brightmerehq.com <span>&rarr;</span>
               </a>
-              <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between py-4 rule-dot hover:text-coral">
-                Book 30 minutes on Google Meet <span>&rarr;</span>
+              <a href={BOOKING_URL} className="flex items-center justify-between py-4 rule-dot hover:text-coral">
+                Book a call on Google Meet <span>&rarr;</span>
               </a>
             </div>
             <SunStripes color="#162d27" className="absolute right-6 bottom-0 w-28 h-auto opacity-60" />
