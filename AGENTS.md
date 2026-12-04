@@ -5,7 +5,7 @@
 ## Project info (auto-detected)
 
 **Stack:** Node.js, TypeScript, Next.js, React
-**Files:** ~70
+**Files:** ~74
 
 **Entry points:**
 - `npm run start`
@@ -21,6 +21,9 @@ app/
     scorecard/
   blog/
     your-financial-model-has-60-tabs/
+  book/
+    booking-widget.css
+    page.tsx
   components/
     booking.ts
     BrandPhoto.tsx
@@ -51,13 +54,10 @@ app/
     page.tsx
     Scorecard.tsx
   story/
-    page.tsx
-  who-we-work-with/
-    page.tsx
 ... (truncated)
 ```
 
-**Git:** branch: `main` | last commit: 2026-12-02 | 1 uncommitted | remote: https://github.com/ninjalu/mosaic-data.git
+**Git:** branch: `booking-page` | last commit: 2026-12-03 | 1 uncommitted | remote: https://github.com/ninjalu/mosaic-data.git
 
 ## AI-agent bridge (Codex / open-source)
 
@@ -69,6 +69,6 @@ No project memory has been recorded yet. As facts accumulate they will live at:
 
 ### Full protocol + skills catalog
 See the global bridge at `/Users/luluo/AGENTS.md` for the memory read/write protocol,
-the catalog of all 25 skills, and how to invoke them.
+the catalog of all 26 skills, and how to invoke them.
 
 <!-- END build-bridge -->
