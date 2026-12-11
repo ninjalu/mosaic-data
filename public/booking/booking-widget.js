@@ -81,21 +81,66 @@
     ]);
   }
 
-  function stepTimes() {
-    if (!state.type) return null;
-    var wrap = el("div", { class: "bk-step" }, [el("p", { class: "bk-label", text: "2. Pick a time" })]);
-    if (state.loading) { wrap.appendChild(el("p", { class: "bk-muted", text: "Checking the calendar..." })); return wrap; }
-    if (state.error) { wrap.appendChild(el("p", { class: "bk-error", text: state.error })); return wrap; }
-    var g = groupByDay(state.slots);
-    if (!g.order.length) { wrap.appendChild(el("p", { class: "bk-muted", text: "No times free in the next three weeks. Please email instead." })); return wrap; }
-    wrap.appendChild(el("div", { class: "bk-days", role: "list" }, g.order.map(function (k) {
+  // Days with free times, shown a page at a time with prev/next arrows (and swipe).
+  var fmtMonth = new Intl.DateTimeFormat("en-GB", { timeZone: visitorTz, month: "long", year: "numeric" });
+  function pageSize() {
+    var w = root.clientWidth || 600;
+    return Math.max(3, Math.min(7, Math.floor((w - 104) / 84)));
+  }
+  function dayCarousel(g) {
+    var size = pageSize();
+    var maxStart = Math.max(0, g.order.length - size);
+    var sel = g.order.indexOf(state.day);
+    if (state.page == null) state.page = 0;
+    if (sel >= 0 && (sel < state.page || sel >= state.page + size)) state.page = Math.floor(sel / size) * size;
+    state.page = Math.min(Math.max(0, state.page), maxStart);
+    var visible = g.order.slice(state.page, state.page + size);
+    function go(dir) {
+      state.page = Math.min(Math.max(0, state.page + dir * size), maxStart);
+      var first = g.order[state.page];
+      if (g.order.indexOf(state.day) < state.page || g.order.indexOf(state.day) >= state.page + size) { state.day = first; state.slot = null; }
+      render();
+    }
+    var months = [];
+    visible.forEach(function (k) { var m = fmtMonth.format(new Date(g.days[k][0])); if (months.indexOf(m) < 0) months.push(m); });
+    var strip = el("div", { class: "bk-days", role: "list" }, visible.map(function (k) {
       var d = new Date(g.days[k][0]);
       var on = state.day === k;
       return el("button", {
         type: "button", role: "listitem", class: "bk-day" + (on ? " is-on" : ""), "aria-pressed": on ? "true" : "false",
         onclick: function () { state.day = k; state.slot = null; render(); },
       }, [el("span", { class: "bk-dow", text: fmtDow.format(d) }), el("span", { class: "bk-date", text: fmtDate.format(d) })]);
-    })));
+    }));
+    var x0 = null;
+    strip.addEventListener("touchstart", function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+    strip.addEventListener("touchend", function (e) {
+      if (x0 == null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null;
+      if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1);
+    });
+    return el("div", { class: "bk-carousel" }, [
+      el("p", { class: "bk-month", text: months.join(" / ") }),
+      el("div", { class: "bk-car-row" }, [
+        el("button", { type: "button", class: "bk-arrow", "aria-label": "Earlier dates", disabled: state.page === 0, onclick: function () { go(-1); } }, ["‹"]),
+        strip,
+        el("button", { type: "button", class: "bk-arrow", "aria-label": "Later dates", disabled: state.page >= maxStart, onclick: function () { go(1); } }, ["›"]),
+      ]),
+    ]);
+  }
+
+  var resizeTimer;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { if (state.type && !state.loading) render(); }, 150);
+  });
+
+  function stepTimes() {
+    if (!state.type) return null;
+    var wrap = el("div", { class: "bk-step" }, [el("p", { class: "bk-label", text: "2. Pick a time" })]);
+    if (state.loading) { wrap.appendChild(el("p", { class: "bk-muted", text: "Checking the calendar..." })); return wrap; }
+    if (state.error) { wrap.appendChild(el("p", { class: "bk-error", text: state.error })); return wrap; }
+    var g = groupByDay(state.slots);
+    if (!g.order.length) { wrap.appendChild(el("p", { class: "bk-muted", text: "No times free in the next few weeks. Please email instead." })); return wrap; }
+    wrap.appendChild(dayCarousel(g));
     wrap.appendChild(el("div", { class: "bk-times" }, (g.days[state.day] || []).map(function (s) {
       var on = state.slot === s;
       return el("button", {

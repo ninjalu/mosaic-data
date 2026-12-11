@@ -45,7 +45,7 @@ export default function Book() {
           </p>
         </div>
       </section>
-      <Script src="/booking/booking-widget.js?v=1" strategy="afterInteractive" />
+      <Script src="/booking/booking-widget.js?v=2" strategy="afterInteractive" />
       <Footer />
     </div>
   );
