@@ -57,7 +57,7 @@ app/
 ... (truncated)
 ```
 
-**Git:** branch: `booking-page` | last commit: 2026-12-09 | 1 uncommitted | remote: https://github.com/ninjalu/mosaic-data.git
+**Git:** branch: `booking-page` | last commit: 2026-12-10 | 1 uncommitted | remote: https://github.com/ninjalu/mosaic-data.git
 
 ## AI-agent bridge (Codex / open-source)
 
