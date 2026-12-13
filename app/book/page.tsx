@@ -8,7 +8,7 @@ import "./booking-widget.css";
 export const metadata: Metadata = {
   title: "Book a call | Brightmere",
   description:
-    "Pick a time for a 20-minute intro or a 30-minute call with Brightmere on Google Meet. The invite comes straight to your inbox.",
+    "See the business behind the numbers. Book a 20-minute intro or 30 minutes on a specific deal with Brightmere on Google Meet.",
   alternates: { canonical: "https://brightmerehq.com/book" },
 };
 
@@ -21,9 +21,9 @@ export default function Book() {
       <Header current="/book" />
       <PageHero
         eyebrow="Book a call"
-        title="Pick a time that"
-        accent="suits you."
-        standfirst="A 20-minute intro to see whether we can help, or a 30-minute call on a specific business. Google Meet, and the invite lands straight in your inbox."
+        title="See the business"
+        accent="behind the numbers."
+        standfirst="A 20-minute intro or 30 minutes on a specific deal. We'll tell you where the headline and the transactions usually part ways in a business like this one. Google Meet, and the invite lands straight in your inbox."
       />
       <section className="px-6 md:px-8 py-16 md:py-24">
         <div className="max-w-4xl mx-auto">
